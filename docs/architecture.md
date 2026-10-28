@@ -112,8 +112,10 @@ order:
 Within a single entry, deny wins over allow: `perms = (perms | allow) & ~deny`. Because user entries
 are applied after `EVERYONE` entries, they can override them.
 
-To prevent privilege escalation, `SET_ACL` only lets a user grant or deny permissions they hold
-themselves. A user's ACL entries are deleted when they leave or are kicked.
+To prevent privilege escalation, every bit a `SET_ACL` edit adds or removes, in either allow or deny,
+must be a permission the caller holds in that scope (on the channel, for channel entries). So a
+`MANAGE_ACL` holder cannot lift a deny on themselves, open a channel hidden from them, or revoke
+permissions they don't hold. A user's ACL entries are deleted when they leave or are kicked.
 
 ## Notifications
 

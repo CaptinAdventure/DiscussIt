@@ -268,12 +268,17 @@ public class CommandHandler {
         if (subjectType == SubjectType.USER && !ctx.isMember(subjectId)) {
             throw CommandException.notFound("Member");
         }
-        // Prevent privilege escalation: you can only grant or deny what you hold yourself.
-        PermissionSet own = ctx.permissions(command.userId(), null);
-        if (!allow.plus(deny).minus(own).isEmpty()) {
+        Optional<AclEntryEntity> existing = aclEntries.findEntry(guildId, channelId, subjectType, subjectId);
+        // Prevent privilege escalation: every bit this edit adds or removes (in allow or deny) must be one the
+        // caller holds in the same scope, so lifting a deny or revoking a grant needs that permission too.
+        PermissionSet own = ctx.permissions(command.userId(), channelId);
+        AclEntry previous = existing.map(AclEntryEntity::toEntry).orElse(null);
+        long oldAllow = previous == null ? 0L : previous.allow().bits();
+        long oldDeny = previous == null ? 0L : previous.deny().bits();
+        PermissionSet changed = new PermissionSet((oldAllow ^ allow.bits()) | (oldDeny ^ deny.bits()));
+        if (!changed.minus(own).isEmpty()) {
             throw CommandException.forbidden();
         }
-        Optional<AclEntryEntity> existing = aclEntries.findEntry(guildId, channelId, subjectType, subjectId);
         if (allow.isEmpty() && deny.isEmpty()) {
             existing.ifPresent(aclEntries::delete);
         } else {

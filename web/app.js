@@ -77,6 +77,8 @@ function connect() {
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
     const ws = new WebSocket(`${scheme}://${location.host}/ws`);
     state.ws = ws;
+    outbox.queue = [];
+    outbox.tokens = 15;
     setStatus('connecting…');
     ws.onopen = () => ws.send(JSON.stringify({ type: 'IDENTIFY', token: state.token }));
     ws.onmessage = (msg) => {
@@ -101,10 +103,29 @@ setInterval(() => {
     if (state.ws && state.ws.readyState === WebSocket.OPEN) state.ws.send('{"type":"PING"}');
 }, 30000);
 
+/*
+ * The gateway closes the socket (4008) when a client exceeds its token bucket (burst 20, 5/s), so commands are
+ * queued and paced slightly below that limit - e.g. one FETCH_GUILD per guild after READY.
+ */
+const outbox = { queue: [], tokens: 15 };
+
+setInterval(() => {
+    outbox.tokens = Math.min(15, outbox.tokens + 1);
+    flushOutbox();
+}, 250);
+
+function flushOutbox() {
+    while (outbox.queue.length && outbox.tokens >= 1 && state.ws && state.ws.readyState === WebSocket.OPEN) {
+        outbox.tokens -= 1;
+        state.ws.send(outbox.queue.shift());
+    }
+}
+
 function send(type, guildId, payload) {
     if (!state.ws || state.ws.readyState !== WebSocket.OPEN) return;
     const nonce = String(++state.nonce);
-    state.ws.send(JSON.stringify({ type, nonce, guildId, payload }));
+    outbox.queue.push(JSON.stringify({ type, nonce, guildId, payload }));
+    flushOutbox();
 }
 
 function handleEvent(event) {
@@ -161,7 +182,7 @@ function handleEvent(event) {
             break;
         }
         case 'MESSAGES':
-            state.messages.set(p.channelId, (p.messages || []).slice().reverse());
+            state.messages.set(p.channelId, p.messages || []);
             if (state.currentChannel === p.channelId) renderMessages();
             break;
         case 'INVITE_CREATED': {

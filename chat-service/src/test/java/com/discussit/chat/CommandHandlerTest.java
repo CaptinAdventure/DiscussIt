@@ -142,6 +142,38 @@ class CommandHandlerTest {
     }
 
     @Test
+    void aclEditsCannotLiftDenialsOrRevokeUnheldPermissions() {
+        long guildId = createGuild().get("id").asLong();
+        join(guildId, ALICE, "alice");
+        join(guildId, BOB, "bob");
+        long general = generalChannel(guildId);
+        // Alice can manage ACLs but is muted, and cannot see #general.
+        send(guildId, OWNER, "owner", CommandType.SET_ACL, "{\"subjectType\":\"USER\",\"subjectId\":" + ALICE
+                + ",\"allow\":[\"MANAGE_ACL\"],\"deny\":[\"SEND_MESSAGES\"]}");
+        send(guildId, OWNER, "owner", CommandType.SET_ACL, "{\"channelId\":" + general
+                + ",\"subjectType\":\"USER\",\"subjectId\":" + ALICE + ",\"deny\":[\"VIEW_CHANNEL\"]}");
+        send(guildId, OWNER, "owner", CommandType.SET_ACL,
+                "{\"subjectType\":\"USER\",\"subjectId\":" + BOB + ",\"allow\":[\"KICK_MEMBERS\"]}");
+
+        // un-muting herself
+        assertThatThrownBy(() -> send(guildId, ALICE, "alice", CommandType.SET_ACL,
+                "{\"subjectType\":\"USER\",\"subjectId\":" + ALICE + ",\"allow\":[\"MANAGE_ACL\"]}"))
+                .isInstanceOf(CommandException.class);
+        // opening a channel hidden from her
+        assertThatThrownBy(() -> send(guildId, ALICE, "alice", CommandType.SET_ACL, "{\"channelId\":" + general
+                + ",\"subjectType\":\"USER\",\"subjectId\":" + ALICE + ",\"allow\":[\"VIEW_CHANNEL\"]}"))
+                .isInstanceOf(CommandException.class);
+        // revoking a permission she does not hold
+        assertThatThrownBy(() -> send(guildId, ALICE, "alice", CommandType.SET_ACL,
+                "{\"subjectType\":\"USER\",\"subjectId\":" + BOB + "}"))
+                .isInstanceOf(CommandException.class);
+
+        // changing only bits she holds is still allowed
+        send(guildId, ALICE, "alice", CommandType.SET_ACL,
+                "{\"subjectType\":\"USER\",\"subjectId\":" + BOB + ",\"allow\":[\"KICK_MEMBERS\"],\"deny\":[\"CREATE_INVITE\"]}");
+    }
+
+    @Test
     void updatePageValidatesInput() {
         long guildId = createGuild().get("id").asLong();
 
