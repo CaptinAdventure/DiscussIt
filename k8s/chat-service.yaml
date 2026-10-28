@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: chat-service
+spec:
+  clusterIP: None
+  selector: { app: chat-service }
+  ports: [{ name: http, port: 8082, targetPort: http }]
+---
+# Each pod is one guild shard; the StatefulSet ordinal (chat-service-N) is the shard id.
+# Guilds stay on the shard that created them, so only scale UP unless guilds are migrated first.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: chat-service
+spec:
+  serviceName: chat-service
+  replicas: 2
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels: { app: chat-service }
+  template:
+    metadata:
+      labels: { app: chat-service }
+    spec:
+      containers:
+        - name: chat-service
+          image: discussit/chat-service:latest
+          envFrom: [{ configMapRef: { name: discussit-config } }]
+          env:
+            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: discussit-secrets, key: DB_PASSWORD } } }
+            - { name: RABBITMQ_PASSWORD, valueFrom: { secretKeyRef: { name: discussit-secrets, key: RABBITMQ_PASSWORD } } }
+          ports: [{ name: http, containerPort: 8082 }]
+          resources: { requests: { cpu: 100m, memory: 384Mi }, limits: { memory: 768Mi } }
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8082 }
+            initialDelaySeconds: 10
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8082 }
+            initialDelaySeconds: 30

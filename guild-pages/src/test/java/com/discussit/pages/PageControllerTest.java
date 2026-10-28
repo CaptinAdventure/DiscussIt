@@ -67,4 +67,9 @@ class PageControllerTest {
         mvc.perform(get("/g/2")).andExpect(status().isNotFound());
         mvc.perform(get("/g/999")).andExpect(status().isNotFound());
     }
+
+    @Test
+    void servesStylesheetUnderIngressRoutedPrefix() throws Exception {
+        mvc.perform(get("/pages-static/pages.css")).andExpect(status().isOk());
+    }
 }
