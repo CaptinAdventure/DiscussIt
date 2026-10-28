@@ -1,0 +1,44 @@
+server:
+  port: 8082
+spring:
+  application:
+    name: chat-service
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/discussit}
+    username: ${DB_USER:discussit}
+    password: ${DB_PASSWORD:discussit}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        # Commands for a shard must be processed in order.
+        concurrency: 1
+        max-concurrency: 1
+        default-requeue-rejected: false
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+discussit:
+  chat:
+    # Leave empty in Kubernetes: the StatefulSet pod ordinal (chat-service-N) is used.
+    shard-id: ${SHARD_ID:}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
