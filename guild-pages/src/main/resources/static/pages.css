@@ -1,0 +1,8 @@
+:root { --accent: #5865f2; }
+body { margin: 0; font-family: system-ui, sans-serif; background: #1e1f22; color: #dbdee1; }
+.banner { padding: 4rem 2rem; background: var(--accent) center / cover no-repeat; color: #fff; text-shadow: 0 1px 4px #0008; }
+.banner h1 { margin: 0; font-size: 2.5rem; }
+.tagline { font-size: 1.25rem; margin: .5rem 0 0; }
+main { max-width: 48rem; margin: 0 auto; padding: 2rem; line-height: 1.6; }
+.meta { color: #949ba4; }
+.join { display: inline-block; margin-top: 1rem; padding: .75rem 1.5rem; border-radius: 6px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; }

@@ -1,0 +1,34 @@
+server:
+  port: 8080
+  shutdown: graceful
+spring:
+  application:
+    name: gateway
+  threads:
+    virtual:
+      enabled: true
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        default-requeue-rejected: false
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+discussit:
+  gateway:
+    node-id: ${HOSTNAME:}
+    jwt-issuer: ${JWT_ISSUER:discussit-auth}
+    jwt-public-key: ${JWT_PUBLIC_KEY:}
+    allowed-origins: ${ALLOWED_ORIGINS:*}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
