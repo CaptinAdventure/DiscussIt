@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${page.title}">Guild</title>
+    <meta name="description" th:content="${page.tagline}">
+    <link rel="stylesheet" th:href="@{/pages-static/pages.css}">
+</head>
+<body th:style="'--accent:' + ${page.accentColor}">
+<header class="banner" th:style="${page.bannerUrl} != null ? 'background-image:url(&quot;' + ${page.bannerUrl} + '&quot;)' : null">
+    <h1 th:text="${page.title}">Guild</h1>
+    <p class="tagline" th:if="${!#strings.isEmpty(page.tagline)}" th:text="${page.tagline}">Tagline</p>
+</header>
+<main>
+    <p class="meta">
+        <span th:text="${page.guildName}">Guild</span> ·
+        <span th:text="${page.memberCount} + (${page.memberCount} == 1 ? ' member' : ' members')">0 members</span>
+    </p>
+    <p th:each="paragraph : ${page.paragraphs()}" th:text="${paragraph}">Description</p>
+    <a class="join" th:if="${joinUrl != null}" th:href="${joinUrl}">Join on DiscussIt</a>
+</main>
+</body>
+</html>

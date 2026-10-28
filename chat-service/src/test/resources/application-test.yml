@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:chat;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false
+discussit:
+  chat:
+    shard-id: 0

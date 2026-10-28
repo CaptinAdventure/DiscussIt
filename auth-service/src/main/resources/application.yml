@@ -1,0 +1,32 @@
+server:
+  port: 8081
+spring:
+  application:
+    name: auth-service
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/discussit}
+    username: ${DB_USER:discussit}
+    password: ${DB_PASSWORD:discussit}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+discussit:
+  jwt:
+    issuer: ${JWT_ISSUER:discussit-auth}
+    private-key: ${JWT_PRIVATE_KEY:}
+    ttl: ${JWT_TTL:12h}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true

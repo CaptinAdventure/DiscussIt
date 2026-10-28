@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: discussit
+# Secrets are not committed: create them with scripts/create-k8s-secrets.sh first.
+resources:
+  - namespace.yaml
+  - config.yaml
+  - infra/postgres.yaml
+  - infra/redis.yaml
+  - infra/rabbitmq.yaml
+  - auth-service.yaml
+  - gateway.yaml
+  - chat-service.yaml
+  - notification-service.yaml
+  - guild-pages.yaml
+  - media-service.yaml
+  - web.yaml
+  - ingress.yaml

@@ -1,0 +1,20 @@
+# Assumes ingress-nginx. /ws is long-lived, so raise the proxy timeouts.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: discussit
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-body-size: "64k"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: discussit.example.com
+      http:
+        paths:
+          - { path: /api/auth, pathType: Prefix, backend: { service: { name: auth-service, port: { number: 8081 } } } }
+          - { path: /ws, pathType: Exact, backend: { service: { name: gateway, port: { number: 8080 } } } }
+          - { path: /g, pathType: Prefix, backend: { service: { name: guild-pages, port: { number: 8084 } } } }
+          - { path: /pages-static, pathType: Prefix, backend: { service: { name: guild-pages, port: { number: 8084 } } } }
+          - { path: /, pathType: Prefix, backend: { service: { name: web, port: { number: 8080 } } } }

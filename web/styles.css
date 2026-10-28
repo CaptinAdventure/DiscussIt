@@ -1,0 +1,61 @@
+:root {
+    --bg: #313338; --bg-dark: #2b2d31; --bg-darker: #1e1f22;
+    --text: #dbdee1; --muted: #949ba4; --accent: #5865f2; --mention: rgba(250, 168, 26, .12);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); height: 100vh; }
+[hidden] { display: none !important; }
+button { background: var(--accent); color: #fff; border: 0; border-radius: 4px; padding: .4rem .7rem; cursor: pointer; }
+button.link { background: none; color: var(--accent); padding: 0; }
+input, textarea { width: 100%; background: var(--bg-darker); color: var(--text); border: 1px solid #111; border-radius: 4px; padding: .5rem; }
+label { display: block; margin: .6rem 0; color: var(--muted); font-size: .85rem; }
+label.inline input { width: auto; }
+.error { color: #f23f43; min-height: 1em; }
+
+.auth { max-width: 340px; margin: 10vh auto; background: var(--bg-dark); padding: 2rem; border-radius: 8px; }
+.auth form > button { width: 100%; margin-top: .5rem; }
+
+.app { display: grid; grid-template-columns: 72px 240px 1fr 220px; height: 100vh; }
+.guilds { background: var(--bg-darker); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 0; overflow-y: auto; }
+.guild-icon { width: 48px; height: 48px; border-radius: 50%; background: var(--bg); font-weight: 700; }
+.guild-icon.active, .guild-icon:hover { border-radius: 16px; background: var(--accent); }
+.guild-icon.add { background: var(--bg); color: #23a559; font-size: 1.4rem; }
+
+.sidebar { background: var(--bg-dark); display: flex; flex-direction: column; }
+.sidebar header { padding: .8rem; border-bottom: 1px solid #1f2023; }
+.sidebar h2 { font-size: 1rem; margin: 0 0 .5rem; }
+.guild-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.guild-actions button { padding: .2rem .5rem; font-size: .75rem; }
+.channels { list-style: none; margin: 0; padding: .5rem; flex: 1; overflow-y: auto; }
+.channel { padding: .35rem .5rem; border-radius: 4px; color: var(--muted); cursor: pointer; }
+.channel.active, .channel:hover { background: #404249; color: var(--text); }
+.me { display: flex; align-items: center; gap: 6px; padding: .6rem; background: #232428; }
+.me span:first-child { flex: 1; font-weight: 600; }
+.me button { padding: .25rem .5rem; font-size: .75rem; }
+
+.chat { display: flex; flex-direction: column; min-width: 0; }
+.chat header { display: flex; justify-content: space-between; align-items: center; padding: 0 1rem; height: 48px; border-bottom: 1px solid #1f2023; }
+.status { color: var(--muted); font-size: .8rem; }
+.messages { list-style: none; flex: 1; overflow-y: auto; margin: 0; padding: 1rem; }
+.message { padding: .3rem .5rem; border-radius: 4px; }
+.message.mention { background: var(--mention); border-left: 2px solid #f0b232; }
+.message .meta { display: flex; gap: .5rem; align-items: baseline; }
+.message time { color: var(--muted); font-size: .7rem; }
+.message p { margin: .2rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.composer { display: flex; gap: .5rem; padding: 1rem; }
+
+.members { background: var(--bg-dark); padding: 1rem; overflow-y: auto; }
+.members h4 { margin: 0 0 .5rem; color: var(--muted); font-size: .75rem; text-transform: uppercase; }
+.members ul { list-style: none; padding: 0; margin: 0; }
+.members li { padding: .3rem; cursor: pointer; }
+
+dialog { background: var(--bg-dark); color: var(--text); border: 0; border-radius: 8px; width: min(480px, 90vw); }
+dialog::backdrop { background: rgba(0, 0, 0, .6); }
+dialog menu { display: flex; justify-content: flex-end; gap: .5rem; padding: 0; }
+dialog a { color: var(--accent); }
+
+@media (max-width: 800px) {
+    .app { grid-template-columns: 60px 180px 1fr; }
+    .members { display: none; }
+}

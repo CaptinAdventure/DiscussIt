@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DiscussIt</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+</head>
+<body>
+<section id="auth-view" class="auth">
+    <h1>DiscussIt</h1>
+    <form id="auth-form" autocomplete="on">
+        <label>Username <input name="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]+"></label>
+        <label id="email-row" hidden>Email <input name="email" type="email" maxlength="254"></label>
+        <label>Password <input name="password" type="password" required minlength="8" maxlength="72"></label>
+        <button type="submit" id="auth-submit">Log in</button>
+        <button type="button" id="auth-toggle" class="link">Need an account? Register</button>
+        <p id="auth-error" class="error" role="alert"></p>
+    </form>
+</section>
+
+<section id="app-view" class="app" hidden>
+    <nav id="guild-list" class="guilds" aria-label="Guilds">
+        <button id="create-guild" class="guild-icon add" title="Create a guild">+</button>
+    </nav>
+    <aside class="sidebar">
+        <header>
+            <h2 id="guild-name">No guild selected</h2>
+            <div class="guild-actions" id="guild-actions" hidden>
+                <button id="create-channel" title="Create channel">#+</button>
+                <button id="create-invite" title="Create invite">Invite</button>
+                <button id="edit-page" title="Edit public page">Page</button>
+                <button id="leave-guild" title="Leave guild">Leave</button>
+            </div>
+        </header>
+        <ul id="channel-list" class="channels"></ul>
+        <footer class="me">
+            <span id="me-name"></span>
+            <button id="notifications-btn" title="Notifications">🔔 <span id="notification-count">0</span></button>
+            <button id="logout">Log out</button>
+        </footer>
+    </aside>
+    <main class="chat">
+        <header><h3 id="channel-name"></h3><span id="status" class="status"></span></header>
+        <ol id="messages" class="messages" aria-live="polite"></ol>
+        <form id="message-form" class="composer" hidden>
+            <input id="message-input" maxlength="2000" autocomplete="off" placeholder="Message">
+            <button type="submit">Send</button>
+        </form>
+    </main>
+    <aside class="members">
+        <h4>Members</h4>
+        <ul id="member-list"></ul>
+    </aside>
+</section>
+
+<dialog id="notifications-dialog">
+    <h3>Notifications</h3>
+    <ul id="notification-list"></ul>
+    <form method="dialog"><button>Close</button></form>
+</dialog>
+
+<dialog id="page-dialog">
+    <form id="page-form" method="dialog">
+        <h3>Public guild page</h3>
+        <label>Title <input name="title" maxlength="100" required></label>
+        <label>Tagline <input name="tagline" maxlength="200"></label>
+        <label>Description <textarea name="description" maxlength="4000" rows="6"></textarea></label>
+        <label>Accent colour <input name="accentColor" type="color" value="#5865f2"></label>
+        <label>Banner URL (https) <input name="bannerUrl" type="url" pattern="https://.*" maxlength="500"></label>
+        <label>Invite code <input name="inviteCode" maxlength="16" pattern="[A-Za-z0-9]*"></label>
+        <label class="inline"><input name="published" type="checkbox"> Published</label>
+        <p id="page-link"></p>
+        <menu>
+            <button value="cancel" formnovalidate>Cancel</button>
+            <button value="save" id="page-save">Save</button>
+        </menu>
+    </form>
+</dialog>
+</body>
+</html>
