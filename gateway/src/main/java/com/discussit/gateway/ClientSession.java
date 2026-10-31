@@ -42,6 +42,10 @@ public class ClientSession {
         return rateLimiter;
     }
 
+    public boolean isOpen() {
+        return session.isOpen();
+    }
+
     public void send(String json) {
         if (!session.isOpen()) {
             return;

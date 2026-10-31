@@ -20,6 +20,8 @@ public enum EventType {
     INVITE_CREATED,
     PAGE_UPDATED,
     VOICE_STATE,
+    VOICE_SESSION,
+    VOICE_ROSTER,
     ERROR,
     PONG
 }

@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.List;
 
 /**
  * Read-only view of guild membership and ACLs (owned by chat-service) for authorizing voice access.
@@ -41,6 +42,10 @@ public class VoiceChannelAccess {
                             "VOICE".equals(rs.getString("type")), members(guildId), acl(guildId));
                 },
                 channelId).stream().findFirst();
+    }
+
+    public List<Long> voiceChannelsInGuild(long guildId) {
+        return jdbc.queryForList("SELECT id FROM channels WHERE guild_id = ? AND type = 'VOICE'", Long.class, guildId);
     }
 
     private List<Long> members(long guildId) {

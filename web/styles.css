@@ -45,6 +45,18 @@ label.inline input { width: auto; }
 .message p { margin: .2rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .composer { display: flex; gap: .5rem; padding: 1rem; }
 
+.voice-panel { padding: .8rem 1rem; border-bottom: 1px solid #1f2023; }
+.voice-panel h4 { margin: 0 0 .4rem; }
+.voice-panel p { margin: .35rem 0; }
+.voice-controls { display: flex; flex-wrap: wrap; gap: .4rem; }
+.voice-controls button[disabled] { cursor: not-allowed; opacity: .6; }
+.voice-participants { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .5rem; margin-top: .6rem; }
+.voice-tile { min-width: 0; padding: .4rem; background: var(--bg-dark); border-radius: 4px; }
+.voice-tile canvas { display: block; width: 100%; aspect-ratio: 16 / 9; background: #111; }
+.voice-tile audio { width: 100%; }
+.voice-tile p { overflow-wrap: anywhere; }
+.voice-panel .error:empty { display: none; }
+
 .members { background: var(--bg-dark); padding: 1rem; overflow-y: auto; }
 .members h4 { margin: 0 0 .5rem; color: var(--muted); font-size: .75rem; text-transform: uppercase; }
 .members ul { list-style: none; padding: 0; margin: 0; }

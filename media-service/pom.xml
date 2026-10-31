@@ -12,7 +12,7 @@
 
     <artifactId>media-service</artifactId>
     <name>DiscussIt :: Media Service</name>
-    <description>Java side of the RTC-over-WebSocket MCU: authorizes voice joins/leaves over RabbitMQ request/reply</description>
+    <description>DiscussIt authorization and lifecycle integration for the independent StreamingServer</description>
 
     <dependencies>
         <dependency>
@@ -57,7 +57,10 @@
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-core</artifactId>
-            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
         </dependency>
     </dependencies>
 

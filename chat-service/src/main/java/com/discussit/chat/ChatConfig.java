@@ -61,4 +61,20 @@ class ChatConfig {
     Binding shardBinding(Queue shardQueue, DirectExchange commandsExchange, ShardIdentity shard) {
         return BindingBuilder.bind(shardQueue).to(commandsExchange).with(Topology.shardKey(shard.id()));
     }
+
+    @Bean
+    DirectExchange mediaInternalExchange() {
+        return new DirectExchange(Topology.MEDIA_INTERNAL_EXCHANGE);
+    }
+
+    @Bean
+    Queue mediaInvalidationQueue() {
+        return QueueBuilder.durable(Topology.MEDIA_INVALIDATION_QUEUE).build();
+    }
+
+    @Bean
+    Binding mediaInvalidationBinding(Queue mediaInvalidationQueue, DirectExchange mediaInternalExchange) {
+        return BindingBuilder.bind(mediaInvalidationQueue).to(mediaInternalExchange)
+                .with(Topology.MEDIA_INVALIDATION_KEY);
+    }
 }

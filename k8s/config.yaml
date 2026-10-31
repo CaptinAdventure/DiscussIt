@@ -11,6 +11,14 @@ data:
   JWT_ISSUER: https://discussit.example.com
   APP_URL: https://discussit.example.com
   ALLOWED_ORIGINS: https://discussit.example.com
+  STREAMING_SERVER_API_URL: ""
+  STREAMING_SERVER_MEDIA_ORIGIN: ""
+  STREAMING_SERVER_CLIENT_ORIGIN: ""
+  STREAMING_SERVER_TENANT_ID: ""
+  # Empty values deny callbacks until the deployment's source and proxy ranges are configured.
+  STREAMING_SERVER_CALLBACK_CIDRS: ""
+  STREAMING_SERVER_CALLBACK_TRUSTED_PROXY_CIDRS: ""
+  STREAMING_SERVER_CALLBACK_URL: https://discussit.example.com/internal/streaming-server/v2/callback
   # Leave SMTP_HOST empty to only log notification emails.
   SMTP_HOST: ""
   SMTP_PORT: "587"

@@ -8,20 +8,42 @@ spring:
       enabled: true
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/discussit}
-    username: ${DB_USER:discussit}
-    password: ${DB_PASSWORD:discussit}
+    username: ${MEDIA_ACL_DB_USER:${DB_USER:discussit}}
+    password: ${MEDIA_ACL_DB_PASSWORD:${DB_PASSWORD:discussit}}
     hikari:
       read-only: true
+  flyway:
+    enabled: false
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     username: ${RABBITMQ_USER:guest}
     password: ${RABBITMQ_PASSWORD:guest}
     listener:
       simple:
-        default-requeue-rejected: false
-  data:
-    redis:
-      host: ${REDIS_HOST:localhost}
+        default-requeue-rejected: true
+        prefetch: 16
+discussit:
+  media:
+    writer:
+      datasource:
+        url: ${MEDIA_DB_URL:${DB_URL:jdbc:postgresql://localhost:5432/discussit}}
+        username: ${MEDIA_DB_WRITER_USER:${DB_USER:discussit}}
+        password: ${MEDIA_DB_WRITER_PASSWORD:${DB_PASSWORD:discussit}}
+        driver-class-name: org.postgresql.Driver
+        hikari:
+          maximum-pool-size: 4
+          connection-timeout: 3000
+          read-only: false
+  streaming-server:
+    api-base-url: ${STREAMING_SERVER_API_URL:}
+    api-key: ${STREAMING_SERVER_API_KEY:}
+    public-media-origin: ${STREAMING_SERVER_MEDIA_ORIGIN:}
+    tenant-id: ${STREAMING_SERVER_TENANT_ID:}
+    callback-keys-json: ${STREAMING_SERVER_CALLBACK_KEYS_JSON:{}}
+    callback-cidrs: ${STREAMING_SERVER_CALLBACK_CIDRS:}
+    callback-trusted-proxy-cidrs: ${STREAMING_SERVER_CALLBACK_TRUSTED_PROXY_CIDRS:}
+    connect-timeout: ${STREAMING_SERVER_CONNECT_TIMEOUT:3s}
+    read-timeout: ${STREAMING_SERVER_READ_TIMEOUT:5s}
 management:
   endpoints:
     web:

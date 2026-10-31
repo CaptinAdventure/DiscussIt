@@ -27,11 +27,20 @@ spec:
             - { name: POSTGRES_DB, value: discussit }
             - { name: POSTGRES_USER, valueFrom: { configMapKeyRef: { name: discussit-config, key: DB_USER } } }
             - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: discussit-secrets, key: DB_PASSWORD } } }
+            - { name: MEDIA_DB_WRITER_PASSWORD, valueFrom: { secretKeyRef: { name: discussit-secrets, key: MEDIA_DB_WRITER_PASSWORD } } }
+            - { name: MEDIA_ACL_DB_PASSWORD, valueFrom: { secretKeyRef: { name: discussit-secrets, key: MEDIA_ACL_DB_PASSWORD } } }
             - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
           ports: [{ containerPort: 5432 }]
           readinessProbe:
             exec: { command: [pg_isready, -U, discussit] }
-          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: media-role-bootstrap, mountPath: /docker-entrypoint-initdb.d/10-media-roles.sh, subPath: 10-media-roles.sh, readOnly: true }
+      volumes:
+        - name: media-role-bootstrap
+          configMap:
+            name: media-database-bootstrap
+            defaultMode: 0755
   volumeClaimTemplates:
     - metadata: { name: data }
       spec:

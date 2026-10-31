@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: streaming-server-callback
+  annotations:
+    # Configure the deployment's callback source allowlist at its ingress or load balancer.
+    nginx.ingress.kubernetes.io/proxy-body-size: "256k"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "5"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "5"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [discussit.example.com]
+      secretName: discussit-tls
+  rules:
+    - host: discussit.example.com
+      http:
+        paths:
+          - path: /internal/streaming-server/v2/callback
+            pathType: Exact
+            backend:
+              service:
+                name: media-service
+                port:
+                  number: 8085

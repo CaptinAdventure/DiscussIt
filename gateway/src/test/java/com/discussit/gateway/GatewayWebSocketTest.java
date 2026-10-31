@@ -1,6 +1,10 @@
 package com.discussit.gateway;
 
 import com.discussit.common.messaging.CommandType;
+import com.discussit.common.messaging.EventType;
+import com.discussit.common.messaging.MediaGatewayRequest;
+import com.discussit.common.messaging.MediaGatewayResponse;
+import com.discussit.common.messaging.Topology;
 import com.discussit.common.security.AuthenticatedUser;
 import com.discussit.common.security.JwtIssuer;
 import com.discussit.common.security.JwtKeys;
@@ -13,6 +17,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
@@ -66,6 +71,9 @@ class GatewayWebSocketTest {
     @MockitoBean
     NotificationInbox inbox;
 
+    @MockitoBean
+    RabbitTemplate rabbit;
+
     @Test
     void validTokenGetsReadyAndCommandsAreRoutedAsThatUser() throws Exception {
         when(registry.register(any())).thenReturn(List.of(5L));
@@ -111,6 +119,34 @@ class GatewayWebSocketTest {
         client.send("{\"type\":\"SEND_MESSAGE\",\"guildId\":5}");
 
         assertThat(client.closed.get(5, TimeUnit.SECONDS).getCode()).isEqualTo(4001);
+    }
+
+    @Test
+    void mediaSetupIsCorrelatedToOnlyTheRequestingConnection() throws Exception {
+        when(registry.register(any())).thenReturn(List.of());
+        when(rabbit.convertSendAndReceive(eq(Topology.MEDIA_INTERNAL_EXCHANGE), eq(Topology.MEDIA_COMMAND_KEY),
+                any(MediaGatewayRequest.class)))
+                .thenAnswer(invocation -> {
+                    MediaGatewayRequest request = invocation.getArgument(2);
+                    return new MediaGatewayResponse(request.requestId(), EventType.VOICE_SESSION,
+                            mapper.createObjectNode().put("serverSetup", "one-connection-only"), null, null);
+                });
+        Client first = connect();
+        Client second = connect();
+        String identity = token(9, "carol");
+        first.send("{\"type\":\"IDENTIFY\",\"token\":\"" + identity + "\"}");
+        second.send("{\"type\":\"IDENTIFY\",\"token\":\"" + identity + "\"}");
+        first.next();
+        second.next();
+
+        first.send("{\"type\":\"VOICE_CONNECT\",\"nonce\":\"v1\",\"payload\":{\"channelId\":5,\"userId\":99}}");
+
+        JsonNode setup = first.next();
+        assertThat(setup.get("type").asText()).isEqualTo("VOICE_SESSION");
+        assertThat(setup.get("nonce").asText()).isEqualTo("v1");
+        assertThat(setup.at("/payload/serverSetup").asText()).isEqualTo("one-connection-only");
+        assertThat(second.messages.poll(200, TimeUnit.MILLISECONDS)).isNull();
+        verify(router, org.mockito.Mockito.never()).route(any(), any(), any(), any(), any());
     }
 
     @Test

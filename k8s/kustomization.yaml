@@ -6,6 +6,7 @@ resources:
   - namespace.yaml
   - config.yaml
   - infra/postgres.yaml
+  - infra/media-roles.yaml
   - infra/redis.yaml
   - infra/rabbitmq.yaml
   - auth-service.yaml
@@ -14,5 +15,7 @@ resources:
   - notification-service.yaml
   - guild-pages.yaml
   - media-service.yaml
+  - media-callback-ingress.yaml
+  - web-media-config.yaml
   - web.yaml
   - ingress.yaml

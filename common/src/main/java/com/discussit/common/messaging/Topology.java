@@ -8,14 +8,14 @@ package com.discussit.common.messaging;
  *                                                       └──▶ any chat-service       (key "placement")
  *  chat-service ──(discussit.events, topic)──▶ gateways  (keys "guild.{id}", "user.{id}")
  *                                       └──▶ notification-service (key "notify.mention")
- *  C++ MCU ──(discussit.media, direct, request/reply)──▶ media-service (key "media.rpc")
+ *  gateway ──(discussit.media.internal, direct, request/reply)──▶ media-service
  * </pre>
  */
 public final class Topology {
 
     public static final String COMMANDS_EXCHANGE = "discussit.commands";
     public static final String EVENTS_EXCHANGE = "discussit.events";
-    public static final String MEDIA_EXCHANGE = "discussit.media";
+    public static final String MEDIA_INTERNAL_EXCHANGE = "discussit.media.internal";
 
     /** Commands that do not target an existing guild (guild creation); consumed by any chat-service pod. */
     public static final String PLACEMENT_KEY = "placement";
@@ -24,8 +24,10 @@ public final class Topology {
     public static final String NOTIFY_MENTION_KEY = "notify.mention";
     public static final String NOTIFY_MENTION_QUEUE = "notifications.mentions";
 
-    public static final String MEDIA_RPC_KEY = "media.rpc";
-    public static final String MEDIA_RPC_QUEUE = "media.rpc";
+    public static final String MEDIA_COMMAND_KEY = "media.command";
+    public static final String MEDIA_COMMAND_QUEUE = "media.command";
+    public static final String MEDIA_INVALIDATION_KEY = "media.access.invalidate";
+    public static final String MEDIA_INVALIDATION_QUEUE = "media.access.invalidations";
 
     private Topology() {
     }

@@ -1,7 +1,7 @@
 package com.discussit.common.messaging;
 
 /**
- * Commands a client may send through a gateway. All of them are processed by chat-service.
+ * Commands a client may send through a gateway.
  */
 public enum CommandType {
     /** payload: {name}. Routed to {@link Topology#PLACEMENT_KEY}; the receiving shard becomes the owner. */
@@ -23,7 +23,11 @@ public enum CommandType {
     /** payload: {channelId?, subjectType: EVERYONE|USER, subjectId?, allow: [..], deny: [..]}. */
     SET_ACL(true),
     /** payload: {title, tagline, description, accentColor, bannerUrl, published}. */
-    UPDATE_PAGE(true);
+    UPDATE_PAGE(true),
+    VOICE_CONNECT(false),
+    VOICE_RESUME(false),
+    VOICE_LEAVE(false),
+    FETCH_VOICE_ROSTER(false);
 
     private final boolean requiresGuild;
 

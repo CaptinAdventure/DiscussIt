@@ -40,8 +40,4 @@ public final class RedisKeys {
         return "notifications:" + userId + ":email-throttle";
     }
 
-    /** Set of user ids currently connected to a voice channel through an MCU. */
-    public static String voiceParticipants(long channelId) {
-        return "voice:" + channelId + ":participants";
-    }
 }

@@ -1,4 +1,11 @@
-# Authorizes voice join/leave for the C++ MCU over RabbitMQ request/reply (queue media.rpc).
+apiVersion: v1
+kind: Service
+metadata:
+  name: media-service
+spec:
+  selector: { app: media-service }
+  ports: [{ name: http, port: 8085, targetPort: http }]
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -16,8 +23,13 @@ spec:
           image: discussit/media-service:latest
           envFrom: [{ configMapRef: { name: discussit-config } }]
           env:
-            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: discussit-secrets, key: DB_PASSWORD } } }
+            - { name: MEDIA_ACL_DB_USER, value: discussit_media_acl }
+            - { name: MEDIA_ACL_DB_PASSWORD, valueFrom: { secretKeyRef: { name: discussit-secrets, key: MEDIA_ACL_DB_PASSWORD } } }
+            - { name: MEDIA_DB_WRITER_USER, value: discussit_media_writer }
+            - { name: MEDIA_DB_WRITER_PASSWORD, valueFrom: { secretKeyRef: { name: discussit-secrets, key: MEDIA_DB_WRITER_PASSWORD } } }
             - { name: RABBITMQ_PASSWORD, valueFrom: { secretKeyRef: { name: discussit-secrets, key: RABBITMQ_PASSWORD } } }
+            - { name: STREAMING_SERVER_API_KEY, valueFrom: { secretKeyRef: { name: discussit-secrets, key: STREAMING_SERVER_API_KEY, optional: true } } }
+            - { name: STREAMING_SERVER_CALLBACK_KEYS_JSON, valueFrom: { secretKeyRef: { name: discussit-secrets, key: STREAMING_SERVER_CALLBACK_KEYS_JSON, optional: true } } }
           ports: [{ name: http, containerPort: 8085 }]
           resources: { requests: { cpu: 100m, memory: 384Mi }, limits: { memory: 768Mi } }
           readinessProbe:

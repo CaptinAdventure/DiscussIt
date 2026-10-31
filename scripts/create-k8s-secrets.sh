@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Creates/updates the discussit-secrets Secret: an RS256 key pair for JWTs plus random service passwords.
-# Usage: scripts/create-k8s-secrets.sh [namespace]   (set SMTP_PASSWORD in the environment to include it)
+# Creates the discussit-secrets Secret: JWT keys and random database/broker passwords.
+# Set StreamingServer API and callback keys separately from the independently deployed media service.
+# Usage: scripts/create-k8s-secrets.sh [namespace] (set SMTP_PASSWORD to include it)
 set -euo pipefail
 
 NAMESPACE="${1:-discussit}"
@@ -21,7 +22,10 @@ kubectl -n "$NAMESPACE" create secret generic discussit-secrets \
   --from-file=JWT_PRIVATE_KEY="$WORKDIR/jwt-private.pem" \
   --from-file=JWT_PUBLIC_KEY="$WORKDIR/jwt-public.pem" \
   --from-literal=DB_PASSWORD="$(openssl rand -hex 24)" \
+  --from-literal=MEDIA_DB_WRITER_PASSWORD="$(openssl rand -hex 24)" \
+  --from-literal=MEDIA_ACL_DB_PASSWORD="$(openssl rand -hex 24)" \
   --from-literal=RABBITMQ_PASSWORD="$(openssl rand -hex 24)" \
+  --from-literal=SMTP_PASSWORD="${SMTP_PASSWORD:-}" \
   --from-literal=SMTP_PASSWORD="${SMTP_PASSWORD:-}"
 
 echo "Created secret discussit-secrets in namespace $NAMESPACE"

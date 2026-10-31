@@ -3,6 +3,9 @@ package com.discussit.gateway;
 import com.discussit.common.messaging.CommandType;
 import com.discussit.common.messaging.Event;
 import com.discussit.common.messaging.EventType;
+import com.discussit.common.messaging.MediaGatewayRequest;
+import com.discussit.common.messaging.MediaGatewayResponse;
+import com.discussit.common.messaging.Topology;
 import com.discussit.common.security.AuthenticatedUser;
 import com.discussit.common.security.InvalidTokenException;
 import com.discussit.common.security.JwtVerifier;
@@ -14,7 +17,10 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.AmqpException;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.dao.DataAccessException;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
@@ -27,6 +33,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.UUID;
 
 /**
  * Client protocol (JSON text frames):
@@ -55,11 +62,15 @@ public class GatewayWebSocketHandler extends TextWebSocketHandler {
     private final TaskScheduler scheduler;
     private final GatewayProperties properties;
     private final ObjectMapper mapper;
+    private final RabbitTemplate rabbit;
+    private final TaskExecutor mediaCommandExecutor;
     private final Map<String, ClientSession> clients = new ConcurrentHashMap<>();
+    private final Map<String, PendingMediaRequest> pendingMediaRequests = new ConcurrentHashMap<>();
 
     public GatewayWebSocketHandler(JwtVerifier verifier, SessionRegistry registry, CommandRouter router,
                                    PresenceService presence, NotificationInbox inbox, TaskScheduler scheduler,
-                                   GatewayProperties properties, ObjectMapper mapper) {
+                                   GatewayProperties properties, ObjectMapper mapper, RabbitTemplate rabbit,
+                                   @Qualifier("mediaCommandExecutor") TaskExecutor mediaCommandExecutor) {
         this.verifier = verifier;
         this.registry = registry;
         this.router = router;
@@ -68,6 +79,8 @@ public class GatewayWebSocketHandler extends TextWebSocketHandler {
         this.scheduler = scheduler;
         this.properties = properties;
         this.mapper = mapper;
+        this.rabbit = rabbit;
+        this.mediaCommandExecutor = mediaCommandExecutor;
     }
 
     @Override
@@ -107,6 +120,10 @@ public class GatewayWebSocketHandler extends TextWebSocketHandler {
             commandType = CommandType.valueOf(type);
         } catch (IllegalArgumentException e) {
             sendError(client, nonce, null, "INVALID", "Unknown command");
+            return;
+        }
+        if (isMediaCommand(commandType)) {
+            dispatchMediaCommand(client, commandType, nonce, frame == null ? null : frame.get("payload"));
             return;
         }
         Long guildId = frame.hasNonNull("guildId") ? frame.get("guildId").asLong() : null;
@@ -158,6 +175,7 @@ public class GatewayWebSocketHandler extends TextWebSocketHandler {
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         ClientSession client = clients.remove(session.getId());
         if (client != null) {
+            pendingMediaRequests.entrySet().removeIf(entry -> entry.getValue().client() == client);
             registry.unregister(client);
             presence.offline(client);
         }
@@ -171,6 +189,89 @@ public class GatewayWebSocketHandler extends TextWebSocketHandler {
     private void sendError(ClientSession client, String nonce, Long guildId, String code, String message) {
         client.send(json(new Event(EventType.ERROR, nonce, guildId,
                 mapper.valueToTree(Map.of("code", code, "message", message)))));
+    }
+
+    private void dispatchMediaCommand(ClientSession client, CommandType type, String nonce, JsonNode payload) {
+        JsonNode channelNode = payload == null ? null : payload.get("channelId");
+        if (channelNode == null || !channelNode.canConvertToLong() || channelNode.asLong() <= 0) {
+            sendError(client, nonce, null, "INVALID", "A valid channelId is required");
+            return;
+        }
+        long channelId = channelNode.asLong();
+        MediaGatewayRequest.Operation operation = switch (type) {
+            case VOICE_CONNECT -> MediaGatewayRequest.Operation.CONNECT;
+            case VOICE_RESUME -> MediaGatewayRequest.Operation.RESUME;
+            case VOICE_LEAVE -> MediaGatewayRequest.Operation.LEAVE;
+            case FETCH_VOICE_ROSTER -> MediaGatewayRequest.Operation.FETCH_ROSTER;
+            default -> throw new IllegalArgumentException("Not a media command");
+        };
+        String resumeHandle = null;
+        if (operation == MediaGatewayRequest.Operation.RESUME) {
+            JsonNode handle = payload.get("resumeHandle");
+            if (handle == null || !handle.isTextual() || handle.asText().isBlank() || handle.asText().length() > 256) {
+                sendError(client, nonce, null, "INVALID", "A valid resumeHandle is required");
+                return;
+            }
+            resumeHandle = handle.asText();
+        }
+        String requestId = UUID.randomUUID().toString();
+        PendingMediaRequest pending = new PendingMediaRequest(client, nonce, channelId);
+        pendingMediaRequests.put(requestId, pending);
+        MediaGatewayRequest request = new MediaGatewayRequest(requestId, operation, client.user().userId(),
+                client.id(), channelId, resumeHandle);
+        try {
+            mediaCommandExecutor.execute(() -> {
+                MediaGatewayResponse response;
+                try {
+                    response = (MediaGatewayResponse) rabbit.convertSendAndReceive(
+                            Topology.MEDIA_INTERNAL_EXCHANGE, Topology.MEDIA_COMMAND_KEY, request);
+                } catch (AmqpException | ClassCastException e) {
+                    response = MediaGatewayResponse.error(requestId, "UNAVAILABLE",
+                            "Voice service temporarily unavailable");
+                }
+                PendingMediaRequest current = pendingMediaRequests.remove(requestId);
+                if (current == null || current != pending || clients.get(client.id()) != client || !client.isOpen()) {
+                    if (response != null && requestId.equals(response.requestId())
+                            && response.eventType() == EventType.VOICE_SESSION) {
+                        abandonProvisionedSession(requestId, client, channelId);
+                    }
+                    return;
+                }
+                if (response == null || !requestId.equals(response.requestId())) {
+                    sendError(client, nonce, null, "UNAVAILABLE", "Voice service temporarily unavailable");
+                    return;
+                }
+                if (response.eventType() == EventType.ERROR) {
+                    sendError(client, nonce, null, response.errorCode(), response.errorMessage());
+                    return;
+                }
+                client.send(json(new Event(response.eventType(), nonce, null, response.payload())));
+            });
+        } catch (RuntimeException e) {
+            pendingMediaRequests.remove(requestId, pending);
+            sendError(client, nonce, null, "UNAVAILABLE", "Voice service temporarily unavailable");
+        }
+    }
+
+    private void abandonProvisionedSession(String requestId, ClientSession client, long channelId) {
+        MediaGatewayRequest abandon = new MediaGatewayRequest(requestId, MediaGatewayRequest.Operation.ABANDON,
+                client.user().userId(), client.id(), channelId, null);
+        try {
+            mediaCommandExecutor.execute(() -> {
+                try {
+                    rabbit.convertSendAndReceive(Topology.MEDIA_INTERNAL_EXCHANGE, Topology.MEDIA_COMMAND_KEY, abandon);
+                } catch (AmqpException ignored) {
+                    // The durable media lease bounds stale authorization if the service is unreachable.
+                }
+            });
+        } catch (RuntimeException ignored) {
+            // A closed connection cannot receive setup; the media lease remains the fail-closed backstop.
+        }
+    }
+
+    private static boolean isMediaCommand(CommandType type) {
+        return type == CommandType.VOICE_CONNECT || type == CommandType.VOICE_RESUME
+                || type == CommandType.VOICE_LEAVE || type == CommandType.FETCH_VOICE_ROSTER;
     }
 
     private String json(Event event) {
@@ -187,5 +288,8 @@ public class GatewayWebSocketHandler extends TextWebSocketHandler {
         } catch (IOException ignored) {
             // already closed
         }
+    }
+
+    private record PendingMediaRequest(ClientSession client, String nonce, long channelId) {
     }
 }

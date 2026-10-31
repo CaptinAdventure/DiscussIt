@@ -9,18 +9,19 @@
 | chat-service | StatefulSet (1 pod = 1 shard) | Postgres (source of truth) | RabbitMQ, Redis |
 | notification-service | Deployment | Redis inbox / throttle | RabbitMQ, Redis, Postgres (read), SMTP |
 | guild-pages | Deployment | none | Postgres (read-only) |
-| media-service | Deployment | Redis voice rosters | RabbitMQ, Redis, Postgres (read) |
+| media-service | Deployment | Media-owned PostgreSQL mappings and projection | Private RabbitMQ, PostgreSQL, StreamingServer HTTPS API/callback |
 | web | Deployment (nginx) | static files | – |
 
-All services share one PostgreSQL database. `auth-service` and `chat-service` run the Flyway
-migrations in `common/src/main/resources/db/migration`; the other services only read.
+Services use the DiscussIt PostgreSQL deployment. `auth-service` and `chat-service` run the shared
+migrations in `common/src/main/resources/db/migration`. `media-service` owns a separate schema and
+migration history. Its ACL datasource remains read-only; a separate media writer role owns only the
+media schema.
 
 ## Authentication
 
 * `auth-service` hashes passwords with BCrypt and issues **RS256** JWTs
   (`iss`, `aud=discussit`, `sub=userId`, `name`, `exp`, `jti`). Only this service gets the private key.
-* Gateways (and later the MCU) only get the **public key**, so they can validate tokens without calling
-  any other service.
+* Gateways only get the **public key**, so they can validate tokens without calling another service.
 * The browser sends the token in the first WebSocket frame (`IDENTIFY`) rather than in the URL, which
   keeps tokens out of proxy and access logs.
 
@@ -50,11 +51,15 @@ command that caused the event, if any.
 | `FETCH_MESSAGES` | `{channelId, before?, limit?}` | `READ_HISTORY` on the channel |
 | `SET_ACL` | `{channelId?, subjectType, subjectId?, allow[], deny[]}` | `MANAGE_ACL` |
 | `UPDATE_PAGE` | `{title, tagline, description, accentColor, bannerUrl, inviteCode, published}` | `MANAGE_PAGE` |
+| `VOICE_CONNECT` | `{channelId}` | Current membership and `CONNECT_VOICE`; setup is returned only to this connection |
+| `VOICE_RESUME` | `{channelId, resumeHandle}` | Authenticated owner, valid handle, and current voice permissions |
+| `VOICE_LEAVE` | `{channelId}` | Resolves this connection's media session |
+| `FETCH_VOICE_ROSTER` | `{channelId}` | Current channel visibility |
 
 Events: `READY` (`userId`, `username`, `guildIds`, pending `notifications`), `GUILD_JOINED`,
 `GUILD_LEFT`, `GUILD_STATE`, `MEMBER_JOINED`, `MEMBER_LEFT`, `CHANNEL_CREATED`, `MESSAGE_CREATED`,
 `MESSAGES`, `ACL_UPDATED`, `INVITE_CREATED`, `PAGE_UPDATED`, `VOICE_STATE`, `ERROR` (`code`, `message`),
-`PONG`.
+`PONG`. `VOICE_SESSION` and `VOICE_ROSTER` are direct responses, not user/guild fan-out events.
 
 Close codes: `4001` authentication failed, `4002` identify timeout, `4008` rate limited (token bucket,
 5 commands/s, burst 20). Frames are limited to 16 KB and messages to 2000 characters.
@@ -65,7 +70,7 @@ Close codes: `4001` authentication failed, `4002` identify timeout, `4008` rate 
 |---|---|---|---|
 | `discussit.commands` | direct | `placement`, `shard.{N}` | `chat.placement` (all shards, competing); `chat.shard.{N}` (durable, single active consumer) |
 | `discussit.events` | topic | `guild.{id}`, `user.{id}`, `notify.mention` | one exclusive auto-delete queue per gateway pod; `notifications.mentions` |
-| `discussit.media` | direct | `media.rpc` | `media.rpc` (media-service) |
+| `discussit.media.internal` | direct | `media.command`, `media.access.invalidate` | `media.command` and `media.access.invalidations` (media-service) |
 
 ### Event fan-out
 
@@ -142,30 +147,41 @@ with a read-only connection and validates the content again.
 Responses include a strict CSP (no scripts), `nosniff` and short caching. All content is HTML-escaped,
 banner URLs must use `https`, and colours must match `#rrggbb`.
 
-## Audio/video: RTC over WebSocket (future)
+## Audio/video: independent StreamingServer
 
-Media won't use WebRTC. A C++ MCU will accept media over its own WebSocket connections, validate the
-user's JWT with the same public key, and ask the Java backend over RabbitMQ who may join a channel.
+DiscussIt owns user authentication, channel authorization, and the mapping from users and channels to
+opaque media room and device-session identifiers. `media-service` reads current ACL data through its
+read-only datasource. It writes mappings, pending operations, callback receipts, and its rebuildable
+roster projection to the media-owned PostgreSQL schema.
 
-**Request**: publish to exchange `discussit.media` with routing key `media.rpc`. Set
-`content_type=application/json`, `reply_to` (a private queue, or `amq.rabbitmq.reply-to`) and
-`correlation_id`:
+The media service uses StreamingServer's public HTTPS API and signed HTTPS callbacks. It does not use a
+StreamingServer Java SDK, shared database, Redis namespace, or internal broker contract. The private
+`discussit.media.internal` exchange carries DiscussIt gateway requests and durable ACL invalidations.
+It does not carry media packets.
 
-```json
-{"type":"JOIN","userId":42,"channelId":7,"mcuNodeId":"mcu-0"}
-{"type":"LEAVE","userId":42,"channelId":7,"mcuNodeId":"mcu-0"}
-```
+Callback source validation fails closed until deployment config sets the sender CIDRs and, when
+applicable, the exact trusted reverse-proxy CIDRs. The service uses forwarded client addresses only
+when the direct peer matches the trusted-proxy list; the ingress/load balancer must safely set that
+header and enforce the deployment's callback source policy.
 
-**Reply** (same `correlation_id`):
+The gateway binds each media request to its authenticated user and server-generated connection ID.
+It returns `VOICE_SESSION` setup only to the requesting open WebSocket connection. It never publishes
+client setup or bearer credentials to `user.{id}` or `guild.{id}`. The browser connects directly to the
+configured StreamingServer WSS endpoint for signaling and binary RTP audio/video. Media packets do not
+traverse the DiscussIt gateway or application RabbitMQ.
 
-```json
-{"allowed":true,"reason":null,"canSpeak":true,"canVideo":false,"participants":[17,42]}
-{"allowed":false,"reason":"FORBIDDEN"}          // or UNKNOWN_CHANNEL, INVALID_REQUEST
-```
+StreamingServer owns the authoritative device-session roster. DiscussIt updates its projection from
+authenticated, versioned callbacks and authoritative roster snapshots. It rechecks current ACLs before
+lease renewal and sends durable capability or termination operations after permission changes. A
+network partition can delay remote revocation until StreamingServer's lease enforcement expires.
 
-`JOIN` requires guild membership, a `VOICE` channel and `CONNECT_VOICE`; `SPEAK` and `VIDEO` become the
-`canSpeak`/`canVideo` flags the MCU enforces. The roster lives in Redis (`voice:{channelId}:participants`),
-and `VOICE_STATE` events (`channelId`, `userId`, `joined`) go to everyone who can see the channel.
+`VOICE_CONNECT` requires a visible voice channel, membership, and `CONNECT_VOICE`. `SPEAK` and `VIDEO`
+control audio and video publishing independently; `VIDEO` applies to both camera and screen sources.
+Setup is private to one browser connection. Do not send API keys, callback keys, DiscussIt JWTs, or
+resume handles in broadcast events.
 
-Planned additions: the MCU publishes LEAVEs for all its sessions when it restarts, and media-service
-pushes revocations (kick, ACL change) back to the owning `mcuNodeId`.
+The direct-MCU RPC and Redis user-ID roster are obsolete and are not part of this contract. The
+`SPEC.md` and `MESSAGES.md` files are StreamingServer reference material, not current DiscussIt
+implementation contracts. The browser event contract is approved and implemented, but end-to-end
+media behavior remains unverified until the pinned StreamingServer browser artifact is configured
+and tested from the deployed DiscussIt origin.

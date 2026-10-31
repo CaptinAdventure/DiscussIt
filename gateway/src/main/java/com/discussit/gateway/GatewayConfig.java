@@ -11,8 +11,10 @@ import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 @Configuration
 class GatewayConfig {
@@ -57,5 +59,16 @@ class GatewayConfig {
         scheduler.setPoolSize(2);
         scheduler.setThreadNamePrefix("gateway-");
         return scheduler;
+    }
+
+    @Bean("mediaCommandExecutor")
+    TaskExecutor mediaCommandExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(4);
+        executor.setMaxPoolSize(16);
+        executor.setQueueCapacity(128);
+        executor.setThreadNamePrefix("media-command-");
+        executor.initialize();
+        return executor;
     }
 }

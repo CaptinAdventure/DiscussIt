@@ -62,6 +62,7 @@ public class CommandHandler {
     private final InviteRepository invites;
     private final GuildPageRepository pages;
     private final EventPublisher publisher;
+    private final VoiceAccessInvalidationOutbox voiceInvalidations;
     private final GuildDirectory directory;
     private final ShardIdentity shard;
     private final ObjectMapper mapper;
@@ -71,7 +72,7 @@ public class CommandHandler {
     public CommandHandler(GuildRepository guilds, GuildMemberRepository members, ChannelRepository channels,
                           MessageRepository messages, AclEntryRepository aclEntries, InviteRepository invites,
                           GuildPageRepository pages, EventPublisher publisher, GuildDirectory directory,
-                          ShardIdentity shard, ObjectMapper mapper) {
+                          VoiceAccessInvalidationOutbox voiceInvalidations, ShardIdentity shard, ObjectMapper mapper) {
         this.guilds = guilds;
         this.members = members;
         this.channels = channels;
@@ -80,6 +81,7 @@ public class CommandHandler {
         this.invites = invites;
         this.pages = pages;
         this.publisher = publisher;
+        this.voiceInvalidations = voiceInvalidations;
         this.directory = directory;
         this.shard = shard;
         this.mapper = mapper;
@@ -168,6 +170,7 @@ public class CommandHandler {
 
     private void removeMember(GuildContext ctx, long userId, String nonce) {
         long guildId = ctx.guild().getId();
+        voiceInvalidations.append(guildId, null, userId, "MEMBER_REMOVED", clock.instant());
         members.findByGuildIdAndUserId(guildId, userId).ifPresent(members::delete);
         aclEntries.deleteByGuildIdAndSubjectTypeAndSubjectId(guildId, SubjectType.USER, userId);
         directory.removeMember(userId, guildId);
@@ -286,6 +289,8 @@ public class CommandHandler {
             entry.set(allow, deny);
             aclEntries.save(entry);
         }
+        voiceInvalidations.append(guildId, channelId,
+                subjectType == SubjectType.USER ? subjectId : null, "ACL_CHANGED", clock.instant());
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("channelId", channelId);
         body.put("subjectType", subjectType);

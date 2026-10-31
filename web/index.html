@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>DiscussIt</title>
     <link rel="stylesheet" href="styles.css">
+    <script src="voice-client.js" defer></script>
     <script src="app.js" defer></script>
 </head>
 <body>
@@ -43,6 +44,19 @@
     </aside>
     <main class="chat">
         <header><h3 id="channel-name"></h3><span id="status" class="status"></span></header>
+        <section id="voice-panel" class="voice-panel" aria-labelledby="voice-title" hidden>
+            <h4 id="voice-title">Voice channel</h4>
+            <p id="voice-status" role="status" aria-live="polite">Voice is not connected.</p>
+            <div class="voice-controls">
+                <button id="voice-join" type="button">Join voice</button>
+                <button id="voice-leave" type="button" disabled>Leave voice</button>
+                <button id="voice-mute" type="button" disabled aria-pressed="false">Mute microphone</button>
+                <button id="voice-camera" type="button" disabled aria-pressed="false">Start camera</button>
+                <button id="voice-screen" type="button" disabled>Share screen</button>
+            </div>
+            <p id="voice-error" class="error" role="alert"></p>
+            <div id="voice-participants" class="voice-participants" aria-label="Voice participants"></div>
+        </section>
         <ol id="messages" class="messages" aria-live="polite"></ol>
         <form id="message-form" class="composer" hidden>
             <input id="message-input" maxlength="2000" autocomplete="off" placeholder="Message">
